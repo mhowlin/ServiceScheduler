@@ -129,11 +129,11 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
   
   // Check if a slot would be available for selected service type
   const isSlotAvailableForSelectedService = (slotId: number, date: Date) => {
-    if (!serviceTypesQuery.data) return false;
+    if (!serviceTypesQuery.data) return true; // Default to available if data is loading
     
     // Get selected service type
     const serviceType = serviceTypesQuery.data.find(st => st.id === selectedServiceTypeId);
-    if (!serviceType) return false;
+    if (!serviceType) return true; // Default to available if service type not found
     
     // Calculate duration in days
     const durationDays = Math.ceil(serviceType.duration / 8);
@@ -142,6 +142,12 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
     let isAvailable = true;
     let currentDate = new Date(date);
     
+    // If it's just a one-day service, simply check if the slot is booked on this date
+    if (durationDays <= 1) {
+      return !isSlotBookedOnDate(slotId, currentDate);
+    }
+    
+    // For multi-day services
     for (let i = 0; i < durationDays; i++) {
       // Skip weekends
       while (isWeekend(currentDate)) {
@@ -429,11 +435,11 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Book Service</DialogTitle>
-            <DialogDescription>
+            <DialogDescription asChild>
               {selectedDate && selectedSlot && (
-                <div className="text-sm text-gray-500 mt-1">
+                <span className="text-sm text-gray-500 mt-1">
                   Booking for {selectedSlot.name} on {format(selectedDate, 'MMMM d, yyyy')}
-                </div>
+                </span>
               )}
             </DialogDescription>
           </DialogHeader>
