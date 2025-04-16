@@ -6,7 +6,6 @@ import {
   type BookingWithDetails
 } from "@shared/schema";
 import { nanoid } from "nanoid";
-import { DatabaseStorage } from "./database-storage";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -233,5 +232,8 @@ export class MemStorage implements IStorage {
   }
 }
 
-// Use DatabaseStorage
+// Import the DatabaseStorage implementation
+import { DatabaseStorage } from './database-storage';
+
+// Use DatabaseStorage instead of MemStorage
 export const storage = new DatabaseStorage();
