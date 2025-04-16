@@ -1,6 +1,7 @@
 import { pgTable, text, serial, integer, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { relations } from "drizzle-orm";
 
 // Users table (keeping the existing one)
 export const users = pgTable("users", {
@@ -14,6 +15,10 @@ export const insertUserSchema = createInsertSchema(users).pick({
   password: true,
 });
 
+export const usersRelations = relations(users, ({ many }) => ({
+  bookings: many(bookings),
+}));
+
 // Service Types
 export const serviceTypes = pgTable("service_types", {
   id: serial("id").primaryKey(),
@@ -22,6 +27,10 @@ export const serviceTypes = pgTable("service_types", {
 });
 
 export const insertServiceTypeSchema = createInsertSchema(serviceTypes);
+
+export const serviceTypesRelations = relations(serviceTypes, ({ many }) => ({
+  bookings: many(bookings),
+}));
 
 // Slots
 export const slots = pgTable("slots", {
@@ -32,12 +41,16 @@ export const slots = pgTable("slots", {
 
 export const insertSlotSchema = createInsertSchema(slots);
 
+export const slotsRelations = relations(slots, ({ many }) => ({
+  bookings: many(bookings),
+}));
+
 // Bookings
 export const bookings = pgTable("bookings", {
   id: serial("id").primaryKey(),
   date: timestamp("date").notNull(),
-  slotId: integer("slot_id").notNull(),
-  serviceTypeId: integer("service_type_id").notNull(),
+  slotId: integer("slot_id").notNull().references(() => slots.id),
+  serviceTypeId: integer("service_type_id").notNull().references(() => serviceTypes.id),
   contactName: text("contact_name").notNull(),
   contactEmail: text("contact_email").notNull(),
   contactPhone: text("contact_phone").notNull(),
@@ -47,6 +60,17 @@ export const bookings = pgTable("bookings", {
   status: text("status").notNull().default("confirmed"), // confirmed, pending, cancelled
   reference: text("reference").notNull(), // booking reference number
 });
+
+export const bookingsRelations = relations(bookings, ({ one }) => ({
+  slot: one(slots, {
+    fields: [bookings.slotId],
+    references: [slots.id],
+  }),
+  serviceType: one(serviceTypes, {
+    fields: [bookings.serviceTypeId],
+    references: [serviceTypes.id],
+  }),
+}));
 
 export const insertBookingSchema = createInsertSchema(bookings, {
   contactName: z.string().min(2, "Name is required"),
