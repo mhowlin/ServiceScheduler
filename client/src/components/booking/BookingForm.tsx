@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -67,9 +67,9 @@ export default function BookingForm({
   
   // Update form values when props change
   useState(() => {
-    form.setValue("date", selectedDate);
-    form.setValue("slotId", selectedSlot?.id || 0);
-    form.setValue("serviceTypeId", selectedServiceTypeId);
+    if (selectedDate) form.setValue("date", selectedDate);
+    if (selectedSlot?.id) form.setValue("slotId", selectedSlot.id);
+    if (selectedServiceTypeId) form.setValue("serviceTypeId", selectedServiceTypeId);
   });
   
   const createBookingMutation = useMutation({
