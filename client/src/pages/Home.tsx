@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CalendarDays, ClipboardList } from "lucide-react";
+import { CalendarDays, ClipboardList, Grid3X3 } from "lucide-react";
 import BookingCalendar from "@/components/booking/BookingCalendar";
 import BookingsList from "@/components/booking/BookingsList";
+import BookingsCalendarView from "@/components/booking/BookingsCalendarView";
 import SuccessModal from "@/components/booking/SuccessModal";
 import { BookingWithDetails } from "@shared/schema";
 
@@ -38,7 +39,14 @@ export default function Home() {
               className="inline-block p-4 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-t-lg transition-none"
             >
               <CalendarDays className="h-4 w-4 mr-2 inline" />
-              Calendar View
+              Book Service
+            </TabsTrigger>
+            <TabsTrigger 
+              value="calendar-view" 
+              className="inline-block p-4 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-t-lg transition-none"
+            >
+              <Grid3X3 className="h-4 w-4 mr-2 inline" />
+              Calendar Overview
             </TabsTrigger>
             <TabsTrigger 
               value="bookings" 
@@ -51,6 +59,10 @@ export default function Home() {
           
           <TabsContent value="calendar" className="mt-0">
             <BookingCalendar onBookingSuccess={handleBookingSuccess} />
+          </TabsContent>
+          
+          <TabsContent value="calendar-view" className="mt-0">
+            <BookingsCalendarView />
           </TabsContent>
           
           <TabsContent value="bookings" className="mt-0">
