@@ -78,6 +78,10 @@ export const insertBookingSchema = createInsertSchema(bookings, {
   contactPhone: z.string().min(5, "Phone number is required"),
   vin: z.string().length(17, "VIN must be 17 characters"),
   dealerCode: z.string().min(2, "Dealer code is required"),
+  // Accept both Date objects and strings (ISO format) for the date
+  date: z.union([z.date(), z.string().datetime()]).transform(val => 
+    typeof val === 'string' ? new Date(val) : val
+  ),
 }).omit({ 
   id: true, 
   reference: true,

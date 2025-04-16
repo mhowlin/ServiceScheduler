@@ -78,16 +78,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertBookingSchema.parse(req.body);
       console.log('Validated data:', JSON.stringify(validatedData, null, 2));
       
-      // Convert date string to Date object if it's a string
-      const bookingDate = new Date(validatedData.date);
-      if (isNaN(bookingDate.getTime())) {
-        return res.status(400).json({ message: "Invalid date format" });
-      }
+      // The date should already be properly transformed by the schema
       
       // Check if the slot is available on this date
       const isAvailable = await storage.isSlotAvailableOnDate(
         validatedData.slotId,
-        bookingDate,
+        validatedData.date,
         validatedData.serviceTypeId
       );
       
@@ -96,10 +92,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Create the booking
-      const booking = await storage.createBooking({
-        ...validatedData,
-        date: bookingDate
-      });
+      const booking = await storage.createBooking(validatedData);
       
       res.status(201).json(booking);
     } catch (error) {
