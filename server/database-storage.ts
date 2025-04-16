@@ -120,17 +120,27 @@ export class DatabaseStorage implements IStorage {
   async createBooking(insertBooking: InsertBooking): Promise<BookingWithDetails> {
     const reference = `BK${nanoid(6).toUpperCase()}`;
     
-    const [booking] = await db
-      .insert(bookings)
-      .values({
-        ...insertBooking,
-        reference,
-        status: "confirmed",
-        notes: insertBooking.notes || '' // Ensure notes is a string
-      })
-      .returning();
+    // Prepare complete booking data with defaults for required fields
+    const bookingData = {
+      ...insertBooking,
+      reference,
+      status: "confirmed",
+      notes: insertBooking.notes || '' // Ensure notes is a string
+    };
     
-    return this.enrichBooking(booking);
+    console.log('Creating booking with data:', JSON.stringify(bookingData, null, 2));
+    
+    try {
+      const [booking] = await db
+        .insert(bookings)
+        .values(bookingData)
+        .returning();
+      
+      return this.enrichBooking(booking);
+    } catch (error) {
+      console.error('Error creating booking:', error);
+      throw error;
+    }
   }
 
   async cancelBooking(id: number): Promise<boolean> {

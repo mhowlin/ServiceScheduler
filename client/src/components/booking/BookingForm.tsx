@@ -66,11 +66,11 @@ export default function BookingForm({
   });
   
   // Update form values when props change
-  useState(() => {
+  useEffect(() => {
     if (selectedDate) form.setValue("date", selectedDate);
     if (selectedSlot?.id) form.setValue("slotId", selectedSlot.id);
     if (selectedServiceTypeId) form.setValue("serviceTypeId", selectedServiceTypeId);
-  });
+  }, [selectedDate, selectedSlot, selectedServiceTypeId, form]);
   
   const createBookingMutation = useMutation({
     mutationFn: async (data: BookingFormValues) => {

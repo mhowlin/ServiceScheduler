@@ -72,8 +72,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/bookings", async (req, res) => {
     try {
+      console.log('Received booking request:', JSON.stringify(req.body, null, 2));
+
       // Validate request body
       const validatedData = insertBookingSchema.parse(req.body);
+      console.log('Validated data:', JSON.stringify(validatedData, null, 2));
       
       // Convert date string to Date object if it's a string
       const bookingDate = new Date(validatedData.date);
@@ -102,12 +105,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);
+        console.error('Validation error:', JSON.stringify(validationError.details, null, 2));
         return res.status(400).json({ 
           message: "Validation error", 
           errors: validationError.details
         });
       }
       
+      console.error('Booking creation error:', error);
       res.status(500).json({ message: "Failed to create booking" });
     }
   });
