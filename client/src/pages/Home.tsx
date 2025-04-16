@@ -62,7 +62,7 @@ export default function Home() {
           </TabsContent>
           
           <TabsContent value="calendar-view" className="mt-0">
-            <BookingsCalendarView />
+            <BookingsCalendarView onBookingSuccess={handleBookingSuccess} />
           </TabsContent>
           
           <TabsContent value="bookings" className="mt-0">

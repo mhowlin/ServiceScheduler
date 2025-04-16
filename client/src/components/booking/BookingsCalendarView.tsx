@@ -1,21 +1,44 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, addDays, startOfWeek, isWeekend, isSameDay } from "date-fns";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { 
+  Card, 
+  CardContent, 
+  CardHeader, 
+  CardTitle 
+} from "@/components/ui/card";
+import { 
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, PlusCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { BookingWithDetails, ServiceType } from "@shared/schema";
+import { BookingWithDetails, ServiceType, Slot } from "@shared/schema";
+import BookingForm from "./BookingForm";
 
-export default function BookingsCalendarView() {
+interface BookingsCalendarViewProps {
+  onBookingSuccess?: (booking: BookingWithDetails) => void;
+}
+
+export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalendarViewProps) {
   const { toast } = useToast();
   const [startDate, setStartDate] = useState<Date>(() => {
     // Start from the current week
     const today = new Date();
     return startOfWeek(today, { weekStartsOn: 1 }); // Start from Monday
   });
+  
+  // State for booking dialog
+  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+  const [selectedServiceTypeId, setSelectedServiceTypeId] = useState<number>(1); // Default to first service type
   
   // Generate an array of 5 business days (Mon-Fri) starting from startDate
   const weekDays = Array.from({ length: 5 }, (_, i) => {
@@ -123,8 +146,35 @@ export default function BookingsCalendarView() {
     setStartDate(prev => addDays(prev, 7));
   };
 
-  // Generate slots (1-8)
-  const slots = Array.from({ length: 8 }, (_, i) => i + 1);
+  // Generate slots (1-8) with proper Slot objects
+  const slotsData: Slot[] = Array.from({ length: 8 }, (_, i) => ({
+    id: i + 1,
+    name: `Slot #${i + 1}`,
+    isActive: true
+  }));
+  
+  // Handle opening the booking dialog
+  const handleOpenBooking = (slot: Slot, date: Date) => {
+    setSelectedSlot(slot);
+    setSelectedDate(date);
+    setBookingDialogOpen(true);
+  };
+  
+  // Handle booking success
+  const handleBookingSuccess = (booking: BookingWithDetails) => {
+    setBookingDialogOpen(false);
+    bookingsQuery.refetch();
+    
+    toast({
+      title: "Booking Successful",
+      description: `Your booking for ${booking.serviceName} on ${format(new Date(booking.date), 'MMMM d, yyyy')} was successful.`,
+    });
+    
+    // Pass the booking to parent component if callback is provided
+    if (onBookingSuccess) {
+      onBookingSuccess(booking);
+    }
+  };
 
   if (bookingsQuery.isLoading || serviceTypesQuery.isLoading) {
     return (
@@ -167,107 +217,141 @@ export default function BookingsCalendarView() {
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Bookings Calendar</CardTitle>
-        <div className="flex space-x-2">
-          <Button variant="outline" size="sm" onClick={previousWeek}>
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="py-2 px-1">
-            {format(weekDays[0], "MMM d")} - {format(weekDays[4], "MMM d, yyyy")}
-          </span>
-          <Button variant="outline" size="sm" onClick={nextWeek}>
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className="p-2 border text-left">Slot</th>
-                {weekDays.map((day, index) => (
-                  <th key={index} className="p-2 border text-center min-w-[150px]">
-                    <div className="font-bold">{format(day, "EEEE")}</div>
-                    <div className="text-sm">{format(day, "MMMM d")}</div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {slots.map(slotId => (
-                <tr key={slotId}>
-                  <td className="p-2 border font-medium">Slot #{slotId}</td>
-                  {weekDays.map((day, dayIndex) => {
-                    const isBooked = isSlotBookedOnDate(slotId, day);
-                    const booking = getBookingForSlot(slotId, day);
-                    const isStartDay = booking && isSameDay(new Date(booking.date), day);
-                    
-                    // Get the duration only if this is the start day
-                    const durationDays = booking && isStartDay 
-                      ? getServiceDurationDays(booking.serviceTypeId) 
-                      : 0;
-                    
-                    return (
-                      <td 
-                        key={dayIndex} 
-                        className={`p-2 border text-center ${isBooked ? 'bg-blue-50' : ''}`}
-                      >
-                        {isBooked ? (
-                          <div>
-                            {isStartDay ? (
-                              <>
-                                <Badge className="mb-1 bg-primary">
-                                  {booking.serviceName}
-                                </Badge>
-                                <div className="text-xs">
-                                  {booking.contactName}
-                                </div>
-                                <div className="text-xs">
-                                  {durationDays > 1 
-                                    ? `${durationDays} days service` 
-                                    : '1 day service'}
-                                </div>
-                                <div className="text-xs text-gray-500">
-                                  Ref: {booking.reference}
-                                </div>
-                              </>
-                            ) : (
-                              <div className="text-xs italic">
-                                {booking 
-                                  ? `Continuation of ${booking.serviceName}` 
-                                  : 'Booked'}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="text-xs text-gray-400">Available</div>
-                        )}
-                      </td>
-                    );
-                  })}
+    <>
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Bookings Calendar</CardTitle>
+          <div className="flex space-x-2">
+            <Button variant="outline" size="sm" onClick={previousWeek}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="py-2 px-1">
+              {format(weekDays[0], "MMM d")} - {format(weekDays[4], "MMM d, yyyy")}
+            </span>
+            <Button variant="outline" size="sm" onClick={nextWeek}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th className="p-2 border text-left">Slot</th>
+                  {weekDays.map((day, index) => (
+                    <th key={index} className="p-2 border text-center min-w-[150px]">
+                      <div className="font-bold">{format(day, "EEEE")}</div>
+                      <div className="text-sm">{format(day, "MMMM d")}</div>
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {slotsData.map(slot => (
+                  <tr key={slot.id}>
+                    <td className="p-2 border font-medium">{slot.name}</td>
+                    {weekDays.map((day, dayIndex) => {
+                      const isBooked = isSlotBookedOnDate(slot.id, day);
+                      const booking = getBookingForSlot(slot.id, day);
+                      const isStartDay = booking && isSameDay(new Date(booking.date), day);
+                      
+                      // Get the duration only if this is the start day
+                      const durationDays = booking && isStartDay 
+                        ? getServiceDurationDays(booking.serviceTypeId) 
+                        : 0;
+                      
+                      return (
+                        <td 
+                          key={dayIndex} 
+                          className={`p-2 border text-center ${isBooked ? 'bg-blue-50' : 'hover:bg-gray-50 cursor-pointer'}`}
+                          onClick={() => !isBooked && handleOpenBooking(slot, day)}
+                        >
+                          {isBooked ? (
+                            <div>
+                              {isStartDay ? (
+                                <>
+                                  <Badge className="mb-1 bg-primary">
+                                    {booking.serviceName}
+                                  </Badge>
+                                  <div className="text-xs">
+                                    {booking.contactName}
+                                  </div>
+                                  <div className="text-xs">
+                                    {durationDays > 1 
+                                      ? `${durationDays} days service` 
+                                      : '1 day service'}
+                                  </div>
+                                  <div className="text-xs text-gray-500">
+                                    Ref: {booking.reference}
+                                  </div>
+                                </>
+                              ) : (
+                                <div className="text-xs italic">
+                                  {booking 
+                                    ? `Continuation of ${booking.serviceName}` 
+                                    : 'Booked'}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="group relative">
+                              <div className="text-xs text-gray-400 group-hover:text-primary">Available</div>
+                              <PlusCircle className="h-4 w-4 opacity-0 group-hover:opacity-100 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-primary" />
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-        <div className="mt-6">
-          <h3 className="text-lg font-medium mb-2">Legend</h3>
-          <div className="flex flex-wrap gap-2">
-            <div className="flex items-center">
-              <div className="w-4 h-4 bg-white border mr-1"></div>
-              <span className="text-sm">Available</span>
-            </div>
-            <div className="flex items-center">
-              <div className="w-4 h-4 bg-blue-50 border mr-1"></div>
-              <span className="text-sm">Booked</span>
+          <div className="mt-6">
+            <h3 className="text-lg font-medium mb-2">Legend</h3>
+            <div className="flex flex-wrap gap-2">
+              <div className="flex items-center">
+                <div className="w-4 h-4 bg-white border mr-1"></div>
+                <span className="text-sm">Available</span>
+              </div>
+              <div className="flex items-center">
+                <div className="w-4 h-4 bg-blue-50 border mr-1"></div>
+                <span className="text-sm">Booked</span>
+              </div>
             </div>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+
+      {/* Booking Dialog */}
+      <Dialog open={bookingDialogOpen} onOpenChange={setBookingDialogOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Book Service</DialogTitle>
+            <DialogDescription>
+              {selectedDate && selectedSlot && (
+                <div className="text-sm text-gray-500 mt-1">
+                  Booking for {selectedSlot.name} on {format(selectedDate, 'MMMM d, yyyy')}
+                </div>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedDate && selectedSlot && serviceTypesQuery.data && (
+            <div className="grid md:grid-cols-1 gap-4">
+              <BookingForm
+                selectedDate={selectedDate}
+                selectedSlot={selectedSlot}
+                selectedServiceTypeId={selectedServiceTypeId}
+                serviceTypes={serviceTypesQuery.data}
+                onBookingSuccess={handleBookingSuccess}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
