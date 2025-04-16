@@ -5,7 +5,8 @@ import {
   Card, 
   CardContent, 
   CardHeader, 
-  CardTitle 
+  CardTitle,
+  CardDescription
 } from "@/components/ui/card";
 import { 
   Dialog,
@@ -18,6 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeft, ChevronRight, PlusCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { BookingWithDetails, ServiceType, Slot } from "@shared/schema";
 import BookingForm from "./BookingForm";
@@ -117,6 +125,40 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
         (isSameDay(bookingStartDate, date) || 
          (date >= bookingStartDate && date <= bookingEndDate));
     });
+  };
+  
+  // Check if a slot would be available for selected service type
+  const isSlotAvailableForSelectedService = (slotId: number, date: Date) => {
+    if (!serviceTypesQuery.data) return false;
+    
+    // Get selected service type
+    const serviceType = serviceTypesQuery.data.find(st => st.id === selectedServiceTypeId);
+    if (!serviceType) return false;
+    
+    // Calculate duration in days
+    const durationDays = Math.ceil(serviceType.duration / 8);
+    
+    // For multi-day service, we need to check all days
+    let isAvailable = true;
+    let currentDate = new Date(date);
+    
+    for (let i = 0; i < durationDays; i++) {
+      // Skip weekends
+      while (isWeekend(currentDate)) {
+        currentDate = addDays(currentDate, 1);
+      }
+      
+      // Check if slot is booked on this date
+      if (isSlotBookedOnDate(slotId, currentDate)) {
+        isAvailable = false;
+        break;
+      }
+      
+      // Move to next day
+      currentDate = addDays(currentDate, 1);
+    }
+    
+    return isAvailable;
   };
 
   // Get booking details for a slot on a specific date
@@ -219,18 +261,50 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
   return (
     <>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Bookings Calendar</CardTitle>
-          <div className="flex space-x-2">
-            <Button variant="outline" size="sm" onClick={previousWeek}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="py-2 px-1">
-              {format(weekDays[0], "MMM d")} - {format(weekDays[4], "MMM d, yyyy")}
-            </span>
-            <Button variant="outline" size="sm" onClick={nextWeek}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+        <CardHeader>
+          <div className="flex flex-row items-center justify-between">
+            <CardTitle>Bookings Calendar</CardTitle>
+            <div className="flex space-x-2">
+              <Button variant="outline" size="sm" onClick={previousWeek}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="py-2 px-1">
+                {format(weekDays[0], "MMM d")} - {format(weekDays[4], "MMM d, yyyy")}
+              </span>
+              <Button variant="outline" size="sm" onClick={nextWeek}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          
+          <div className="mt-4 text-sm text-muted-foreground">
+            <div className="flex items-center justify-between">
+              <div>
+                View and book services directly from the calendar overview.
+                Click on any available slot to create a new booking.
+              </div>
+              <div className="flex items-center space-x-2">
+                <span className="text-sm font-medium">Service Type:</span>
+                <Select 
+                  value={selectedServiceTypeId.toString()} 
+                  onValueChange={(value) => setSelectedServiceTypeId(parseInt(value))}
+                >
+                  <SelectTrigger className="w-48">
+                    <SelectValue placeholder="Select Service Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {serviceTypesQuery.data?.map((serviceType) => (
+                      <SelectItem 
+                        key={serviceType.id} 
+                        value={serviceType.id.toString()}
+                      >
+                        {serviceType.name} ({serviceType.duration} hours)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -256,16 +330,28 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
                       const booking = getBookingForSlot(slot.id, day);
                       const isStartDay = booking && isSameDay(new Date(booking.date), day);
                       
-                      // Get the duration only if this is the start day
+                      // Check if this slot is available for the selected service type
+                      const isAvailableForSelectedService = !isBooked && isSlotAvailableForSelectedService(slot.id, day);
+                      
+                      // Get service type 
+                      const serviceType = serviceTypesQuery.data?.find(st => st.id === selectedServiceTypeId);
+                      
+                      // Get the duration in days for display
                       const durationDays = booking && isStartDay 
                         ? getServiceDurationDays(booking.serviceTypeId) 
-                        : 0;
+                        : (serviceType ? Math.ceil(serviceType.duration / 8) : 1);
                       
                       return (
                         <td 
                           key={dayIndex} 
-                          className={`p-2 border text-center ${isBooked ? 'bg-blue-50' : 'hover:bg-gray-50 cursor-pointer'}`}
-                          onClick={() => !isBooked && handleOpenBooking(slot, day)}
+                          className={`p-2 border text-center ${
+                            isBooked 
+                              ? 'bg-blue-50' 
+                              : isAvailableForSelectedService 
+                                ? 'hover:bg-green-50 cursor-pointer' 
+                                : 'bg-gray-50'
+                          }`}
+                          onClick={() => isAvailableForSelectedService && handleOpenBooking(slot, day)}
                         >
                           {isBooked ? (
                             <div>
@@ -294,10 +380,19 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
                                 </div>
                               )}
                             </div>
-                          ) : (
+                          ) : isAvailableForSelectedService ? (
                             <div className="group relative">
-                              <div className="text-xs text-gray-400 group-hover:text-primary">Available</div>
+                              <div className="text-xs text-gray-500 group-hover:text-primary">
+                                Available for {serviceType?.name}
+                              </div>
+                              <div className="text-xs text-gray-400">
+                                {durationDays > 1 ? `(${durationDays} days)` : '(1 day)'}
+                              </div>
                               <PlusCircle className="h-4 w-4 opacity-0 group-hover:opacity-100 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-primary" />
+                            </div>
+                          ) : (
+                            <div className="text-xs text-gray-400">
+                              Not available for {durationDays} day service
                             </div>
                           )}
                         </td>
@@ -311,10 +406,14 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
 
           <div className="mt-6">
             <h3 className="text-lg font-medium mb-2">Legend</h3>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-4">
               <div className="flex items-center">
-                <div className="w-4 h-4 bg-white border mr-1"></div>
-                <span className="text-sm">Available</span>
+                <div className="w-4 h-4 bg-white hover:bg-green-50 border mr-1"></div>
+                <span className="text-sm">Available for Selected Service</span>
+              </div>
+              <div className="flex items-center">
+                <div className="w-4 h-4 bg-gray-50 border mr-1"></div>
+                <span className="text-sm">Not Available for Selected Service</span>
               </div>
               <div className="flex items-center">
                 <div className="w-4 h-4 bg-blue-50 border mr-1"></div>
