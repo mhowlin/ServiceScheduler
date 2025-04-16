@@ -110,6 +110,9 @@ export default function BookingForm({
   const selectedService = serviceTypes.find(s => s.id === selectedServiceTypeId);
   const formattedDate = format(selectedDate, 'MMMM d, yyyy');
   
+  // Calculate duration in days
+  const durationInDays = selectedService ? Math.ceil(selectedService.duration / 8) : 0;
+  
   return (
     <Card className="md:col-span-1">
       <CardContent className="p-4">
@@ -137,6 +140,12 @@ export default function BookingForm({
               <span className="text-gray-600">Service:</span>
               <span className="font-medium">
                 {selectedService ? selectedService.name : "No service selected"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Duration:</span>
+              <span className="font-medium">
+                {selectedService ? `${selectedService.duration} hours (${durationInDays} business days)` : "-"}
               </span>
             </div>
           </div>
@@ -230,7 +239,14 @@ export default function BookingForm({
                   <FormItem className="mt-3">
                     <FormLabel>Additional Notes</FormLabel>
                     <FormControl>
-                      <Textarea rows={3} {...field} />
+                      <Textarea 
+                        rows={3} 
+                        value={field.value || ''} 
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        ref={field.ref}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

@@ -43,7 +43,7 @@ export const bookings = pgTable("bookings", {
   contactPhone: text("contact_phone").notNull(),
   vin: text("vin").notNull(),
   dealerCode: text("dealer_code").notNull(),
-  notes: text("notes"),
+  notes: text("notes").notNull().default(''),
   status: text("status").notNull().default("confirmed"), // confirmed, pending, cancelled
   reference: text("reference").notNull(), // booking reference number
 });

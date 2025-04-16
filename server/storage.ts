@@ -116,7 +116,11 @@ export class MemStorage implements IStorage {
   
   async createSlot(insertSlot: InsertSlot): Promise<Slot> {
     const id = this.slotId++;
-    const slot: Slot = { ...insertSlot, id };
+    const slot: Slot = { 
+      ...insertSlot, 
+      id,
+      isActive: insertSlot.isActive ?? true // Ensure isActive is always set
+    };
     this.slots.set(id, slot);
     return slot;
   }
@@ -158,7 +162,8 @@ export class MemStorage implements IStorage {
       ...insertBooking, 
       id, 
       reference, 
-      status: "confirmed" 
+      status: "confirmed",
+      notes: insertBooking.notes || '' // Use empty string instead of null
     };
     
     this.bookings.set(id, booking);
@@ -179,13 +184,38 @@ export class MemStorage implements IStorage {
     const serviceType = await this.getServiceType(serviceTypeId);
     if (!serviceType) return false;
     
-    // Check if there are any bookings for this slot on this date
-    const bookingsOnDate = await this.getBookingsByDate(date);
-    const existingBooking = bookingsOnDate.find(
-      booking => booking.slotId === slotId && booking.status !== "cancelled"
-    );
+    // Calculate how many business days needed for this service
+    // Assuming 8 working hours per day (9am-5pm)
+    const daysNeeded = Math.ceil(serviceType.duration / 8);
     
-    return !existingBooking;
+    // Check availability for each day needed
+    for (let i = 0; i < daysNeeded; i++) {
+      // Create a new date for each day (skip weekends)
+      const checkDate = new Date(date);
+      
+      // Add business days (skip weekends)
+      if (i > 0) {
+        let daysToAdd = 1;
+        checkDate.setDate(checkDate.getDate() + daysToAdd);
+        
+        // Skip weekends
+        while (checkDate.getDay() === 0 || checkDate.getDay() === 6) {
+          checkDate.setDate(checkDate.getDate() + 1);
+        }
+      }
+      
+      // Check if there are any bookings for this slot on this date
+      const bookingsOnDate = await this.getBookingsByDate(checkDate);
+      const existingBooking = bookingsOnDate.find(
+        booking => booking.slotId === slotId && booking.status !== "cancelled"
+      );
+      
+      if (existingBooking) {
+        return false; // Slot is booked on one of the required days
+      }
+    }
+    
+    return true; // Available for all required days
   }
   
   // Helper method to enrich booking with slot and service type details

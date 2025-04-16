@@ -38,9 +38,13 @@ export default function SuccessModal({ booking, onClose }: SuccessModalProps) {
                 <span className="text-gray-600">Service:</span>
                 <span className="font-medium">{booking.serviceName}</span>
               </div>
-              <div className="flex justify-between text-sm">
+              <div className="flex justify-between text-sm mb-1">
                 <span className="text-gray-600">Slot:</span>
                 <span className="font-medium">{booking.slotName}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">VIN:</span>
+                <span className="font-medium">{booking.vin}</span>
               </div>
             </div>
             <div className="mt-5">

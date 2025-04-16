@@ -26,6 +26,14 @@ export default function SlotList({
   // Fetch availability data
   const { data: availability = [], isLoading } = useQuery<SlotAvailability[]>({
     queryKey: ['/api/availability', selectedDate.toISOString().split('T')[0], selectedServiceTypeId],
+    queryFn: async ({ queryKey }) => {
+      const [_, dateStr, serviceId] = queryKey;
+      const response = await fetch(`/api/availability?date=${dateStr}&serviceTypeId=${serviceId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch availability');
+      }
+      return response.json();
+    }
   });
 
   const formattedDate = format(selectedDate, 'MMMM d, yyyy');
