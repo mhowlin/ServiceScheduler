@@ -70,7 +70,7 @@ export const bookingWithDetailsSchema = z.object({
   contactPhone: z.string(),
   vin: z.string(),
   dealerCode: z.string(),
-  notes: z.string().nullable(),
+  notes: z.string(), // Changed from nullable to match our implementation
   status: z.string(),
   reference: z.string(),
   slotId: z.number(),
