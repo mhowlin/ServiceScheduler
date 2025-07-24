@@ -194,12 +194,20 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
     setStartDate(prev => addDays(prev, 7));
   };
 
-  // Generate slots (1-8) with proper Slot objects
-  const slotsData: Slot[] = Array.from({ length: 8 }, (_, i) => ({
-    id: i + 1,
-    name: `Slot #${i + 1}`,
-    isActive: true
-  }));
+  // Fetch slots from API
+  const slotsQuery = useQuery({
+    queryKey: ['/api/slots'],
+    queryFn: async (): Promise<Slot[]> => {
+      const res = await fetch('/api/slots');
+      if (!res.ok) {
+        throw new Error('Failed to fetch slots');
+      }
+      return res.json();
+    }
+  });
+
+  // Use slots data from API
+  const slotsData: Slot[] = slotsQuery.data || [];
   
   // Handle opening the booking dialog
   const handleOpenBooking = (slot: Slot, date: Date) => {
@@ -224,7 +232,7 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
     }
   };
 
-  if (bookingsQuery.isLoading || serviceTypesQuery.isLoading) {
+  if (bookingsQuery.isLoading || serviceTypesQuery.isLoading || slotsQuery.isLoading) {
     return (
       <Card>
         <CardHeader>
@@ -240,7 +248,7 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
     );
   }
 
-  if (bookingsQuery.isError || serviceTypesQuery.isError) {
+  if (bookingsQuery.isError || serviceTypesQuery.isError || slotsQuery.isError) {
     return (
       <Card>
         <CardHeader>
@@ -253,6 +261,7 @@ export default function BookingsCalendarView({ onBookingSuccess }: BookingsCalen
               onClick={() => {
                 bookingsQuery.refetch();
                 serviceTypesQuery.refetch();
+                slotsQuery.refetch();
               }}
               className="mt-2"
             >
